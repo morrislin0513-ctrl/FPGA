@@ -1,4 +1,4 @@
-# HW2：PWM 呼吸燈控制器 (PWM Breathing LED Controller)
+# HW2：PWM 呼吸燈模擬(Breathing LED Simulation)
 
 ## 1. 需求規格
 
