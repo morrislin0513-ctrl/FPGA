@@ -1,0 +1,87 @@
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+
+entity pwm_fsm_tb is
+end entity pwm_fsm_tb;
+
+architecture sim of pwm_fsm_tb is
+
+    constant CLK_PERIOD : time := 10 ns;
+
+    signal clk     : std_logic := '0';
+    signal rst     : std_logic := '1';
+    signal pwm_out : std_logic;
+
+    signal on_counter_out   : natural;
+    signal off_counter_out  : natural;
+    signal hold_counter_out : natural range 0 to 3;
+    signal duty_level_out   : natural range 0 to 100;
+
+begin
+
+    uut : entity work.pwm_fsm
+        generic map (
+            CLK_FREQ    => 12000,
+            DUTY_STEPS  => 100,
+            HOLD_CYCLES => 4
+        )
+        port map (
+            clk              => clk,
+            rst              => rst,
+            pwm_out          => pwm_out,
+            on_counter_out   => on_counter_out,
+            off_counter_out  => off_counter_out,
+            hold_counter_out => hold_counter_out,
+            duty_level_out   => duty_level_out
+        );
+
+    process
+    begin
+        clk <= '0';
+        wait for CLK_PERIOD / 2;
+        clk <= '1';
+        wait for CLK_PERIOD / 2;
+    end process;
+
+    process
+    begin
+        rst <= '1';
+        wait for 20 ns;
+        rst <= '0';
+        wait;
+    end process;
+
+    process
+        variable previous_level : natural := 0;
+        variable reached_100    : boolean := false;
+        variable cycle_count    : natural := 0;
+    begin
+        wait until rst = '0';
+
+        loop
+            wait until rising_edge(clk);
+            wait for 1 ns;
+
+            if duty_level_out = 100 then
+                reached_100 := true;
+            end if;
+
+            if reached_100 and
+               previous_level = 1 and
+               duty_level_out = 0 then
+
+                cycle_count := cycle_count + 1;
+
+                report "Completed PWM brightness cycle: " &
+                       integer'image(cycle_count);
+
+                reached_100 := false;
+
+            end if;
+
+            previous_level := duty_level_out;
+        end loop;
+    end process;
+
+end architecture sim;
