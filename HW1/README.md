@@ -1,7 +1,6 @@
-# HW1：雙向交替上下數計數器 (Alternating Up/Down Counter)
+# HW1：兩計數器交流 (two counter by switching count)
 
-## 1. 需求規格 (Specification)
-
+## 1. 需求規格
 ### 基本題功能
 * **雙模式交替計數**：設計一個具備上下限邊界控制的雙計數器系統，能自動在「上數計數器（`cnt1`）」與「下數計數器（`cnt2`）」之間交替切換運作。
 * **非同步重置 (Asynchronous Reset)**：當 `i_rst = '1'` 時，系統立即歸零重置，`cnt1` 載入下限值 `i_downLim`，`cnt2` 載入上限值 `i_upLim`，狀態機回到初始狀態 `'0'`。
