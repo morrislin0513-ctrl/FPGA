@@ -3,24 +3,23 @@ use IEEE.std_logic_1164.all;
 use IEEE.numeric_std.all;
 use IEEE.std_logic_unsigned.all;
 
---題目要求:兩個計數器 可外部設定上下限 一個數到上限 換另一個數到下限 循環動作 
-entity ex1 is
+entity code is
     Port ( i_clk : in std_logic;
            i_rst : in std_logic;
 		   i_upLim:in std_logic_vector(3 downto 0);
 		   i_downLim:in std_logic_vector(3 downto 0);
            o_cnt : out std_logic_vector(7 downto 0)
 		 );
-end ex1;
+end code;
 
-architecture Behavioral of ex1 is
+architecture Behavioral of code is
 	signal div_cnt:std_logic_vector(26 downto 0);
 	signal cnt_clk:std_logic;
-	signal cnt1:std_logic_vector(3 downto 0); --計數器 1
-	signal cnt2:std_logic_vector(3 downto 0); --計數器 2
-	signal state:std_logic; --計數器狀態 狀態 0計數器 1上數，狀態 1計數器 2上數
-	signal nextState:std_logic; --是否切換狀態的依據
-	signal preNextState:std_logic; --紀錄前一個 nextState，用於與 nextState比較 若為 01表示需切換狀態
+	signal cnt1:std_logic_vector(3 downto 0);
+	signal cnt2:std_logic_vector(3 downto 0);
+	signal state:std_logic;
+	signal nextState:std_logic;
+	signal preNextState:std_logic;
 begin
 	div_clk:process(i_clk, i_rst)
 	begin
@@ -72,7 +71,6 @@ begin
 	end process cnt_process;
 	o_cnt <= cnt2 & cnt1;
 	
-	--nextstate 處理
 	ns_process:process(cnt_clk, i_rst)
 	begin
 		if i_rst ='1' then
@@ -93,7 +91,6 @@ begin
 		end if;
 	end process ns_process;
 	
-	--preNextState 處理
 	prens_process:process(i_clk, i_rst)
 	begin
 		if i_rst ='1' then
