@@ -1,4 +1,4 @@
-# HW3：Breathing LED Board Implementation（PWM 呼吸燈實體開發板上傳）
+# HW3：Breathing LED Board Implementation
 
 ## 1. 需求規格
 
