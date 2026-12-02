@@ -1,6 +1,6 @@
 # HW3：Breathing LED Board Implementation（PWM 呼吸燈實體開發板上傳）
 
-## 1. 需求規格 (Specification)
+## 1. 需求規格
 
 ### 基本題功能
 * **雙狀態 PWM 調變 (`LED_ON` / `LED_OFF`)**：透過有限狀態機（FSM）交替切換高低準位輸出（`pwm_out`），在固定 PWM 週期（`PWM_PERIOD`）內精準分配亮起時間（`on_time`）與熄滅時間（`off_time`）。
