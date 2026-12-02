@@ -3,9 +3,9 @@ HOMEWORK
 
 HW1:two counter by switching count
 
-HW2:The PWM simulation of DC motor
+HW2:Breathing LED Simulation
 
-HW3:Breathe LED by using PWM
+HW3:Breathing LED Board Implementation
 
 HW4:Showing three different color's square at different area by using VGA
 
