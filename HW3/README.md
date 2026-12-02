@@ -7,7 +7,7 @@
 * **漸變呼吸燈效果**：亮度階數（`duty_level`）從最暗（`0`）線性遞增至最亮（`DUTY_STEPS = 100`），到達頂點後自動反轉方向（`direction`），再線性遞減回最暗，形成平滑的呼吸循環。
 * **視覺暫留維持控制 (`HOLD_CYCLES`)**：每個亮度階級維持 `HOLD_CYCLES = 4` 個完整 PWM 週期後才更新至下一階，確保人眼在實體 LED 上能觀察到連續且無閃爍的明暗漸變。
 * 
-## 2. 系統分析與架構拆解 (Functional Breakdown)
+## 2. 系統分析與架構拆解 (Breakdown)
 
 依照 Top-Down 設計方法，將實體系統從「開發板實體層（Board Level）」一路拆解至「暫存器傳輸層（RTL Sub-modules）」：
 
@@ -19,7 +19,7 @@
  [100MHz時脈] [I/O腳位] [on_time] [off_time] [LED_ON/OFF] [on/off] [hold_cnt] [duty/dir]
 ```
 
-**I/O 埠、硬體方塊圖與實體腳位配置 (Block Diagram & Pinout)**
+**I/O 埠、硬體方塊圖與實體腳位配置**
 
 ```text
                     +---------------------------------------+
@@ -33,7 +33,7 @@
                     +---------------------------------------+
 ```
 
-**有限狀態機 (FSM State Diagram)**
+**有限狀態機 (FSM)**
 
 ```text
                [ rst = '1' (按下 P16) ]
