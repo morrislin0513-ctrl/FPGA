@@ -1,4 +1,4 @@
-# HW5：LED 雙人乒乓球對戰系統 (FPGA Ping-Pong Game on EGO-XZ7)
+# HW5：LED 雙人乒乓球對戰系統 (Making a pingpong game by VGA)
 
 ## 1. 需求規格 (Specification)
 
