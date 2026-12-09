@@ -1,4 +1,4 @@
-# HW4：影像顯示控制器(Showing three different color's square at different area by using VGA)
+# HW4：影像顯示控制器 (Showing three different color's square at different area by using VGA)
 
 ## 1. 需求規格 (Specification)
 
@@ -61,5 +61,4 @@ VGA 掃描狀態機與時序規格 (FSM)
    +-----------------------------------+
                      |  計滿 +48 / +33 (歸零循環)
                      +-----> 回到 Active Display
-
 
