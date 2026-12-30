@@ -54,10 +54,11 @@ flowchart LR
     down --> Core
     Core --> ocnt
 ```
+### 模擬波形驗證 (Simulation Waveform Verification)
 <img width="1600" height="559" alt="hw11" src="https://github.com/user-attachments/assets/9f4abe0e-957e-4e36-8efb-8538a1638807" />
 <img width="1596" height="840" alt="hw12" src="https://github.com/user-attachments/assets/4276406f-1d55-4127-bd8b-e9cc32a5bd94" />
 <img width="1610" height="840" alt="hw13" src="https://github.com/user-attachments/assets/d46f0555-5859-4ffa-9a6d-58a773445212" />
-### 模擬波形驗證 (Simulation Waveform Verification)
+
 * **邊界設定正確**：設定上限 `i_upLim[3:0] = 6`、下限 `i_downLim[3:0] = 3`，所有計數變化皆嚴格限制在 `3` 到 `6` 的範圍內。
 * **雙模式交替計數與拼接輸出 (`o_cnt[7:0]`)**：輸出以兩位十六進位呈現（高 4 位元為下數 `cnt2`，低 4 位元為上數 `cnt1`）。波形依序循環為：
   * **上數階段**：`63` → `64` → `65` → `66`（`cnt2` 固定為 `6`，`cnt1` 從 `3` 上數至 `6`）
