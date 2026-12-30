@@ -7,8 +7,6 @@
 * **拼接輸出顯示**：透過 8-bit 輸出埠 `o_cnt`，將下數計數器置於高 4 位元（`cnt2`）、上數計數器置於低 4 位元（`cnt1`）同步輸出。
 * 
 ## 2. 系統分析與架構拆解 (Functional Breakdown)
-## 2. 系統分析與架構拆解 (Functional Breakdown)
-
 依照 Top-Down 設計方法，將頂層模組 `code` 拆解為四個核心功能子模組：
 
 ```mermaid
@@ -55,27 +53,6 @@ flowchart LR
     up --> Core
     down --> Core
     Core --> ocnt
-```
-
-依照 Top-Down 設計方法，將頂層模組 `code` 拆解為四個核心功能子模組：
-
-```text
-          [ 雙向交替計數器系統 (Top: code) ]
-             /          |           |          \
-     [除頻器模組]  [狀態控制模組]  [雙向計數模組]  [輸出整合模組]
-        /            /      \         /      \          \
-[產生 cnt_clk]  [邊緣偵測] [FSM狀態] [cnt1上數] [cnt2下數] [高低位元拼接]
-```
-
-I/O 埠與硬體方塊圖 (Block Diagram)
-
-```text
-               +-----------------------------------+
-  i_clk (1-bit) -->|                                   |
-  i_rst (1-bit) -->|          entity: code             |--> o_cnt[7:0] (8-bit)
-i_uplim[3:0]   -->|  (div_clk + FSM + cnt1/cnt2)      |    |- [7:4]: cnt2 (下數)
-i_downlim[3:0] -->|                                   |    |_ [3:0]: cnt1 (上數)
-               +-----------------------------------+
 ```
 <img width="1600" height="559" alt="hw11" src="https://github.com/user-attachments/assets/9f4abe0e-957e-4e36-8efb-8538a1638807" />
 <img width="1596" height="840" alt="hw12" src="https://github.com/user-attachments/assets/4276406f-1d55-4127-bd8b-e9cc32a5bd94" />
