@@ -7,53 +7,85 @@
 * **雙層座標掃描計數**：透過水平像素計數器（`h_cnt`：`0 ~ 799`）與垂直掃描線計數器（`v_cnt`：`0 ~ 524`），建立完整的二維螢幕座標系統 `(horizontal, vertical)`。
 * **多圖層幾何圖塊渲染**：在有效顯示區域（`640×480`）內，根據即時掃描座標分別控制紅（`red[3:0]`）、綠（`green[3:0]`）、藍（`blue[3:0]`）三通道 4-bit 色階輸出，繪製出三個不同位置與尺寸的矩形色塊。
 ---
-
 ## 2. 系統分析與架構拆解 (Breakdown)
 
 依照 Top-Down 設計方法，將頂層模組 `gg` 從「系統輸入」到「VGA 類比介面輸出」拆解為四個核心功能子模組：
 
-```text
-                  [ VGA 640×480 @ 60Hz 顯示控制器 (Top: gg) ]
-               /              |                |               \
-     [時脈除頻模組]      [雙層掃描計數]    [同步與消隱控制]     [像素著色引擎]
-        |               /        \         /        \          /     |     \
-  [100M->25MHz]    [h_cnt]    [v_cnt]  [H/V Sync] [video_on] [Red] [Green] [Blue]
+```mermaid
+flowchart TD
+    Top["VGA 640×480 @ 60Hz 顯示控制器 (Top: gg)"]
 
-I/O 埠、硬體方塊圖與實體腳位配置 (Block Diagram & XDC Pinout)
-                    +-------------------------------------------+
-  i_clk (Pin Y9) -->|                                           |--> H (Pin V4, HSYNC)
-  i_rst (Pin M15)-->|                entity: gg                 |--> V (Pin U6, VSYNC)
-                    |  [25MHz Div] -> [H/V Cnt] -> [RGB Render] |--> red[3:0]   (4-bit)
-                    |   參數: 640x480 @ 60Hz (800 x 525 total)  |--> green[3:0] (4-bit)
-                    |                                           |--> blue[3:0]  (4-bit)
-                    +-------------------------------------------+
+    Top --> Div["時脈除頻模組"]
+    Top --> Cnt["雙層掃描計數"]
+    Top --> Sync["同步與消隱控制"]
+    Top --> Render["像素著色引擎"]
 
-VGA 掃描狀態機與時序規格 (FSM)
-      [ i_rst = '1' (h_cnt=0, v_cnt=0) ]
-                     |
-                     v
-   +-----------------------------------+
-   |   1. Active Display (有效顯示區)   |  <-- video_on = true (H='1', V='1')
-   |   H: 0 ~ 639   |   V: 0 ~ 479     |      輸出 RGB 圖像資料
-   +-----------------------------------+
-                     |  計滿 640 / 480
-                     v
-   +-----------------------------------+
-   |   2. Front Porch (前肩消隱區)      |  <-- video_on = false (H='1', V='1')
-   |   H: 640 ~ 655 |   V: 480 ~ 489   |      強制輸出全黑 (0000)
-   +-----------------------------------+
-                     |  計滿 +16 / +10
-                     v
-   +-----------------------------------+
-   |   3. Sync Pulse (同步脈衝區)       |  <-- video_on = false (H='0' 或 V='0')
-   |   H: 656 ~ 751 |   V: 490 ~ 491   |      通知螢幕換行 / 換頁
-   +-----------------------------------+
-                     |  計滿 +96 / +2
-                     v
-   +-----------------------------------+
-   |   4. Back Porch (後肩消隱區)       |  <-- video_on = false (H='1', V='1')
-   |   H: 752 ~ 799 |   V: 492 ~ 524   |      準備回到下一行/下一幀起點
-   +-----------------------------------+
-                     |  計滿 +48 / +33 (歸零循環)
-                     +-----> 回到 Active Display
+    Div --> D1["100M -> 25MHz"]
+    Cnt --> C1["h_cnt"]
+    Cnt --> C2["v_cnt"]
+    Sync --> S1["H/V Sync"]
+    Sync --> S2["video_on"]
+    Render --> R1["Red"]
+    Render --> R2["Green"]
+    Render --> R3["Blue"]
+```
+
+### I/O 埠、硬體方塊圖與實體腳位配置 (Block Diagram & XDC Pinout)
+
+```mermaid
+flowchart LR
+    subgraph Inputs ["輸入訊號 (Inputs)"]
+        direction TB
+        clk["i_clk (Pin Y9)"]
+        rst["i_rst (Pin M15)"]
+    end
+
+    subgraph Core ["entity: gg"]
+        direction TB
+        logic["[25MHz Div] -> [H/V Cnt] -> [RGB Render]<br/>參數: 640x480 @ 60Hz (800 x 525 total)"]
+    end
+
+    subgraph Outputs ["輸出訊號 (Outputs)"]
+        direction TB
+        hsync["H (Pin V4, HSYNC)"]
+        vsync["V (Pin U6, VSYNC)"]
+        red["red[3:0] (4-bit)"]
+        green["green[3:0] (4-bit)"]
+        blue["blue[3:0] (4-bit)"]
+    end
+
+    clk --> Core
+    rst --> Core
+    Core --> hsync
+    Core --> vsync
+    Core --> red
+    Core --> green
+    Core --> blue
+```
+
+### VGA 掃描狀態機與時序規格 (FSM)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Active : i_rst = '1' (h_cnt=0, v_cnt=0)
+
+    state "1. Active Display (有效顯示區)<br/>H: 0 ~ 639 | V: 0 ~ 479<br/>video_on = true (H='1', V='1')<br/>輸出 RGB 圖像資料" as Active
+    state "2. Front Porch (前肩消隱區)<br/>H: 640 ~ 655 | V: 480 ~ 489<br/>video_on = false (H='1', V='1')<br/>強制輸出全黑 (0000)" as FP
+    state "3. Sync Pulse (同步脈衝區)<br/>H: 656 ~ 751 | V: 490 ~ 491<br/>video_on = false (H='0' 或 V='0')<br/>通知螢幕換行 / 換頁" as Sync
+    state "4. Back Porch (後肩消隱區)<br/>H: 752 ~ 799 | V: 492 ~ 524<br/>video_on = false (H='1', V='1')<br/>準備回到下一行/下一幀起點" as BP
+
+    Active --> FP : 計滿 640 / 480
+    FP --> Sync : 計滿 +16 / +10
+    Sync --> BP : 計滿 +96 / +2
+    BP --> Active : 計滿 +48 / +33 (歸零循環)
+```
+### 實機顯示驗證 (Hardware Display Verification)
+<img width="4096" height="3072" alt="IMG20261216172047" src="https://github.com/user-attachments/assets/650ec084-89c7-4a10-bc69-f47d721453e3" />
+
+* **標準 VGA 時序穩定輸出 (640×480 @ 60Hz)**：螢幕能正常鎖定並滿版呈現清晰穩定的畫面，無破圖、閃爍或偏移現象，驗證 100MHz 除頻至 25MHz 像素時脈，以及 `H`（HSYNC）、`V`（VSYNC）同步訊號均符合 VESA 標準。
+* **多圖層幾何圖塊渲染**：有效顯示區內精準繪製出三個不同位置與尺寸的矩形色塊，並透過紅、綠、藍三通道 4-bit 獨立控制產生正確的疊加混色效果：
+  * **基礎三原色**：左上為紅色（R）、右側為綠色（G）、下方為藍色（B）。
+  * **重疊混色驗證**：紅＋綠重疊區顯示**黃色**、紅＋藍重疊區顯示**洋紅色（紫紅）**、綠＋藍重疊區顯示**青色**，而三色共同重疊的中央區域正確混出**白色**。
+* **背景與消隱區控制**：非圖塊區域與消隱區（Blanking）皆穩定輸出純黑色（RGB = `0000`），驗證 `h_cnt`、`v_cnt` 座標掃描與 `video_on` 消隱保護邏輯運作正常。
+   
 
