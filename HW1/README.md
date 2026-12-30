@@ -7,6 +7,55 @@
 * **拼接輸出顯示**：透過 8-bit 輸出埠 `o_cnt`，將下數計數器置於高 4 位元（`cnt2`）、上數計數器置於低 4 位元（`cnt1`）同步輸出。
 * 
 ## 2. 系統分析與架構拆解 (Functional Breakdown)
+## 2. 系統分析與架構拆解 (Functional Breakdown)
+
+依照 Top-Down 設計方法，將頂層模組 `code` 拆解為四個核心功能子模組：
+
+```mermaid
+flowchart TD
+    Top["雙向交替計數器系統 (Top: code)"]
+    
+    Top --> Div["除頻器模組"]
+    Top --> Ctrl["狀態控制模組"]
+    Top --> Cnt["雙向計數模組"]
+    Top --> Out["輸出整合模組"]
+    
+    Div --> Div1["產生 cnt_clk"]
+    Ctrl --> Ctrl1["邊緣偵測"]
+    Ctrl --> Ctrl2["FSM狀態"]
+    Cnt --> Cnt1["cnt1 上數"]
+    Cnt --> Cnt2["cnt2 下數"]
+    Out --> Out1["高低位元拼接"]
+```
+
+### I/O 埠與硬體方塊圖 (Block Diagram)
+
+```mermaid
+flowchart LR
+    subgraph Inputs ["輸入訊號 (Inputs)"]
+        direction TB
+        clk["i_clk (1-bit)"]
+        rst["i_rst (1-bit)"]
+        up["i_uplim[3:0]"]
+        down["i_downlim[3:0]"]
+    end
+
+    subgraph Core ["entity: code"]
+        direction TB
+        logic["div_clk + FSM + cnt1/cnt2"]
+    end
+
+    subgraph Outputs ["輸出訊號 (Outputs)"]
+        direction TB
+        ocnt["o_cnt[7:0] (8-bit)<br/>• [7:4]: cnt2 (下數)<br/>• [3:0]: cnt1 (上數)"]
+    end
+
+    clk --> Core
+    rst --> Core
+    up --> Core
+    down --> Core
+    Core --> ocnt
+```
 
 依照 Top-Down 設計方法，將頂層模組 `code` 拆解為四個核心功能子模組：
 
