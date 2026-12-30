@@ -84,8 +84,8 @@ stateDiagram-v2
     WAIT_SERVE --> PLAYING : (ball_reg(8)='1' 且 btn_l='1') 或<br/>(ball_reg(1)='1' 且 btn_r='1')
     PLAYING --> SHOW_SCORE : 漏接出界 (ball_reg(0) 或 (9)='1')<br/>或 提早揮拍犯規 (Early Swing)
     SHOW_SCORE --> WAIT_SERVE : delay_cnt >= 10<br/>(依比分決定下一局發球權位置)
-```
-## 3. 程式碼詳細解析 (Code Explanation)
+
+    ## 3. 程式碼詳細解析 (Code Explanation)
 
 本設計透過 **10 個時序 `process`** 與並行多工輸出，在 EGO-XZ7 開發板上實現具備隨機球速、提早揮拍犯規判定與二進制計分板的雙人乒乓球對戰系統：
 
@@ -103,9 +103,7 @@ flowchart LR
     score -->|score_l & score_r| mux
     mux --> out["實體輸出<br/>led_out[7:0] (LD7..LD0)"]
 ```
-## 3. 程式碼詳細解析 (Code Explanation)
 
-本設計透過 **10 個時序 `process`** 與並行多工輸出，在 EGO-XZ7 開發板上實現具備隨機球速、提早揮拍犯規判定與二進制計分板的雙人乒乓球對戰系統：
 ### 各模組功能與程式碼對應表
 
 | 模組 / 區塊 | 觸發條件 (敏感列表) | 重置行為 (`rst = '1'` / `BTNC`) | 核心運作邏輯 | 對應規格 / 設計目的 |
@@ -131,4 +129,5 @@ flowchart LR
 > 1. **10-bit 球道緩衝設計**：實體 LED 只有 8 顆，但程式宣告 10-bit 的 `ball_reg[9:0]`，將頭尾的 `bit(9)` 與 `bit(0)` 作為**虛擬出界區**，讓漏接與壓線擊球的邊界判斷更直覺清晰。
 > 2. **提早揮拍犯規判定 (Early Swing)**：在 `PLAYING` 狀態下，若球還在飛行區（未進入自己側的 2 個緩衝位元）就提前按下按鈕，系統會立即判定犯規並直接讓對手得分進入 `SHOW_SCORE`。
 
-    
+```
+
