@@ -103,6 +103,24 @@ flowchart LR
     score -->|score_l & score_r| mux
     mux --> out["實體輸出<br/>led_out[7:0] (LD7..LD0)"]
 ```
+## 3. 程式碼詳細解析 (Code Explanation)
+
+本設計透過 **10 個時序 `process`** 與並行多工輸出，在 EGO-XZ7 開發板上實現具備隨機球速、提早揮拍犯規判定與二進制計分板的雙人乒乓球對戰系統：
+
+### 核心訊號流與實體介面方塊圖 (Signal Flow)
+
+```mermaid
+flowchart LR
+    lfsr["4-bit LFSR<br/>lfsr_reg (亂數種子 1011)"] -->|speed_limit| div["動態除頻器與邊緣偵測<br/>div_counter → slow_clk"]
+    btn["實體輸入按鍵<br/>btn_l (N15) / btn_r (R18)<br/>rst (BTNC / P16)"] --> fsm["核心狀態機<br/>WAIT_SERVE / PLAYING / SHOW_SCORE"]
+    div -->|上升緣致能| fsm
+    div -->|上升緣致能| ball["球道與方向控制<br/>ball_reg[9:0] / dir"]
+    fsm -->|current_state| ball
+    fsm -->|current_state| score["雙邊計分器與計時<br/>score_l / score_r / delay_cnt"]
+    ball -->|ball_reg[8:1]| mux["LED 顯示多工器"]
+    score -->|score_l & score_r| mux
+    mux --> out["實體輸出<br/>led_out[7:0] (LD7..LD0)"]
+```
 
 ### 各模組功能與程式碼對應表
 
@@ -128,7 +146,5 @@ flowchart LR
 > **關鍵設計亮點**：
 > 1. **10-bit 球道緩衝設計**：實體 LED 只有 8 顆，但程式宣告 10-bit 的 `ball_reg[9:0]`，將頭尾的 `bit(9)` 與 `bit(0)` 作為**虛擬出界區**，讓漏接與壓線擊球的邊界判斷更直覺清晰。
 > 2. **提早揮拍犯規判定 (Early Swing)**：在 `PLAYING` 狀態下，若球還在飛行區（未進入自己側的 2 個緩衝位元）就提前按下按鈕，系統會立即判定犯規並直接讓對手得分進入 `SHOW_SCORE`。
-
-
 
     
