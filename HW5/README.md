@@ -85,6 +85,50 @@ stateDiagram-v2
     PLAYING --> SHOW_SCORE : 漏接出界 (ball_reg(0) 或 (9)='1')<br/>或 提早揮拍犯規 (Early Swing)
     SHOW_SCORE --> WAIT_SERVE : delay_cnt >= 10<br/>(依比分決定下一局發球權位置)
 ```
+## 3. 程式碼詳細解析 (Code Explanation)
+
+本設計透過 **10 個時序 `process`** 與並行多工輸出，在 EGO-XZ7 開發板上實現具備隨機球速、提早揮拍犯規判定與二進制計分板的雙人乒乓球對戰系統：
+
+### 核心訊號流與實體介面方塊圖 (Signal Flow)
+
+```mermaid
+flowchart LR
+    lfsr["4-bit LFSR<br/>lfsr_reg (亂數種子 1011)"] -->|speed_limit| div["動態除頻器與邊緣偵測<br/>div_counter → slow_clk"]
+    btn["實體輸入按鍵<br/>btn_l (N15) / btn_r (R18)<br/>rst (BTNC / P16)"] --> fsm["核心狀態機<br/>WAIT_SERVE / PLAYING / SHOW_SCORE"]
+    div -->|上升緣致能| fsm
+    div -->|上升緣致能| ball["球道與方向控制<br/>ball_reg[9:0] / dir"]
+    fsm -->|current_state| ball
+    fsm -->|current_state| score["雙邊計分器與計時<br/>score_l / score_r / delay_cnt"]
+    ball -->|ball_reg[8:1]| mux["LED 顯示多工器"]
+    score -->|score_l & score_r| mux
+    mux --> out["實體輸出<br/>led_out[7:0] (LD7..LD0)"]
+```
+
+### 各模組功能與程式碼對應表
+
+| 模組 / 區塊 | 觸發條件 (敏感列表) | 重置行為 (`rst = '1'` / `BTNC`) | 核心運作邏輯 | 對應規格 / 設計目的 |
+| :--- | :--- | :--- | :--- | :--- |
+| **LFSR 亂數產生器**<br/>`lfsr_reg` | `clk`, `rst` | `lfsr_reg <= "1011"` | 每拍左移並於 LSB 填入 `lfsr_reg(3) xor lfsr_reg(2)` | 產生 0～15 的偽隨機數，供球速微調使用 |
+| **動態除頻與邊緣偵測**<br/>`div_counter` / `slow_clk` | `clk`, `rst` | 皆歸零 (`0`) | 計滿 `DIV_CNT + speed_limit` 時拉高 `slow_clk` 並透過 `slow_clk_reg` 偵測上升緣 | 產生約 0.2 秒/拍的慢速遊戲時脈，確保全系統同步更新一次 |
+| **速度鎖存器**<br/>`speed_limit` | `clk`, `rst` | `speed_limit <= 0` | 在雙方成功擊球或得分顯示結束時，將目前的 `lfsr_reg` 轉成整數存入 | 動態改變回擊後的球速，增加對戰變化性 |
+| **核心狀態機**<br/>`current_state` | `clk`, `rst` | `WAIT_SERVE` | 依發球按鍵、回擊成功、漏接出界、提早揮拍犯規與 `delay_cnt >= 10` 切換三種狀態 | 完整控管「等待發球 → 對戰進行中 → 得分顯示」遊戲循環 |
+| **移動方向控制**<br/>`dir` | `clk`, `rst` | `dir <= '0'`（向右） | 發球時決定方向；對戰中成功回擊時反向（`'0'` 變 `'1'` 或 `'1'` 變 `'0'`） | 控制 `ball_reg` 的左移（向左飛）與右移（向右飛） |
+| **10-bit 球道移位器**<br/>`ball_reg[9:0]` | `clk`, `rst` | `"0100000000"`<br/>（左方發球位） | `PLAYING` 時依 `dir` 左/右移位；出界或犯規時設定下局發球位；`SHOW_SCORE` 結束時依比分決定發球方 | 透過 10-bit 擴充球道容納左右兩側的「出界偵測緩衝區」 |
+| **雙邊計分器**<br/>`score_l` / `score_r` | `clk`, `rst` | 皆歸零 (`"0000"`) | 當對方漏接出界（`ball_reg(0)`/`(9) = '1'`）或提早揮拍犯規時，己方分數 `+ 1` | 獨立紀錄左右兩位玩家的 4-bit 二進制得分 |
+| **計分顯示延遲**<br/>`delay_cnt` | `clk`, `rst` | `delay_cnt <= 0` | 僅在 `SHOW_SCORE` 狀態下每拍累加，計滿 `10`（約 2 秒）後歸零並回到發球狀態 | 讓玩家有足夠時間看清 LED 計分板比分 |
+| **LED 顯示多工器**<br/>`led_out[7:0]` | 組合邏輯 (並行) | — | • `SHOW_SCORE`：輸出 `score_l & score_r`<br/>• 其餘狀態：輸出 `ball_reg(8 downto 1)` | 共用 8 顆實體 LED 切換顯示「球體位置」與「二進制比分」 |
+
+### 10-bit 球道 (`ball_reg`) 與實體 LED 映射表
+
+| 位元位置 | `ball_reg(9)` | `ball_reg(8)` | `ball_reg(7..2)` | `ball_reg(1)` | `ball_reg(0)` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **實體對應** | 無（虛擬邊界） | `led_out[7]` (`LD7`) | `led_out[6..1]` (`LD6..LD1`) | `led_out[0]` (`LD0`) | 無（虛擬邊界） |
+| **功能定義** | **左方出界區**<br/>（右方得分） | **左方擊球 / 發球區**<br/>（`btn_l` / `BTNL`） | **球道飛行區**<br/>（此時揮拍判為犯規） | **右方擊球 / 發球區**<br/>（`btn_r` / `BTNR`） | **右方出界區**<br/>（左方得分） |
+
+> **關鍵設計亮點**：
+> 1. **10-bit 球道緩衝設計**：實體 LED 只有 8 顆，但程式宣告 10-bit 的 `ball_reg[9:0]`，將頭尾的 `bit(9)` 與 `bit(0)` 作為**虛擬出界區**，讓漏接與壓線擊球的邊界判斷更直覺清晰。
+> 2. **提早揮拍犯規判定 (Early Swing)**：在 `PLAYING` 狀態下，若球還在飛行區（未進入自己側的 2 個緩衝位元）就提前按下按鈕，系統會立即判定犯規並直接讓對手得分進入 `SHOW_SCORE`。
+
 
 
     
