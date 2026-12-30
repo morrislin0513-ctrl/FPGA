@@ -1,5 +1,9 @@
 # HW3：呼吸燈板子(Breathing LED Board Implementation)
 [點這裡觀看 HW3 呼吸燈實作影片](https://youtube.com/shorts/WFfTpWQso_g)
+根據實機操作影片，系統運作完全符合需求規格：
+* **雙狀態 PWM 調變 (`LED_ON` / `LED_OFF`)**：狀態機穩定在固定週期（`PWM_PERIOD`）內精準切換高低準位輸出（`pwm_out`），透過分配亮起時間（`on_time`）與熄滅時間（`off_time`）有效控制實體 LED 亮度。
+* **漸變呼吸燈效果 (`duty_level` / `direction`)**：實體 LED 亮度從最暗（`0`）平滑遞增至最亮（`DUTY_STEPS = 100`），到達頂點後自動反轉方向再線性遞減回最暗，呈現完整的呼吸循環。
+* **視覺暫留維持控制 (`HOLD_CYCLES = 4`)**：每個亮度階級皆穩定維持 4 個完整 PWM 週期後才更新，肉眼在實體 LED 上可清楚觀察到連續、平滑且無閃爍的明暗漸變效果。
 
 ## 1. 需求規格
 
