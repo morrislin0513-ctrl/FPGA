@@ -1,4 +1,5 @@
 # HW3：呼吸燈板子(Breathing LED Board Implementation)
+[點這裡觀看 HW3 呼吸燈實作影片](https://youtube.com/shorts/WFfTpWQso_g)
 
 ## 1. 需求規格
 
