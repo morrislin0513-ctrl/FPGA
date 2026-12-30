@@ -81,4 +81,55 @@ stateDiagram-v2
     LED_OFF --> LED_ON : off_time = 0 或 off_counter 計滿 (且 on_time > 0)
     LED_ON --> LED_OFF : on_time = 0 或 on_counter 計滿 (且 off_time > 0)
 ```
+## 3. 程式碼詳細解析 (Code Explanation)
+
+本實體版設計透過 `generic` 參數化配置開發板 100MHz 時脈（`Pin Y9`），並由 **7 個核心 `process`**（含 1 個組合邏輯、6 個時序邏輯）搭配實體腳位約束，直接驅動板載 LED（`Pin T22`）產生平滑的呼吸燈效果：
+
+### 核心訊號流與實體介面方塊圖 (Signal Flow)
+
+```mermaid
+flowchart LR
+    gen["Generic 實體參數<br/>CLK_FREQ = 100MHz<br/>DUTY_STEPS = 100<br/>HOLD_CYCLES = 4"] -.-> calc["時間參數運算<br/>on_time / off_time"]
+    pin_in["實體輸入腳位<br/>clk (Pin Y9)<br/>rst (Pin P16)"] --> fsm["核心 FSM 狀態機<br/>LED_ON / LED_OFF"]
+    ctrl["亮度與方向控制<br/>duty_level / direction"] -->|next_duty_level| fsm
+    calc -->|on_time / off_time| fsm
+    calc -->|on_time / off_time| cnt["on / off 計數器"]
+    fsm -->|state| cnt
+    cnt -->|pwm_done| hold["hold_counter<br/>(維持 HOLD_CYCLES 次)"]
+    hold -->|更新致能| ctrl
+    fsm -->|state & on_time>0| out["實體輸出腳位<br/>pwm_out (Pin T22)"]
+```
+
+### 各模組功能與程式碼對應表
+
+| 模組 / 區塊 | 觸發條件 (敏感列表) | 重置行為 (`rst = '1'` / `Pin P16`) | 核心運作邏輯 | 對應規格 / 實體設計目的 |
+| :--- | :--- | :--- | :--- | :--- |
+| **參數與斷言**<br/>`PWM_PERIOD` / `assert` | 編譯期常數 | — | `PWM_PERIOD = 100,000,000 / (30 * 4) = 833,333`；檢查 `DUTY_STEPS >= 2` 且週期足夠切分 | 搭配開發板 100MHz 時脈，將單一亮度階級控制在人眼視覺暫留的舒適更新頻率 |
+| **時間參數運算**<br/>`on_time` / `off_time` | 組合邏輯 (並行) | — | `on_time = (P/N)*d + ((P mod N)*d)/N`<br/>`off_time = PWM_PERIOD - on_time` | 含餘數補償運算，消除整數除法誤差，讓實體 LED 亮度漸變更線性 |
+| **下一階亮度運算**<br/>`next_duty_level` | `duty_level`, `direction` | — | • `direction = '1'`：遞增（達上限 `100` 改減 1）<br/>• `direction = '0'`：遞減（達下限 `0` 改加 1） | 預先計算下一階目標亮度，確保切換瞬間無縫銜接 |
+| **週期完成偵測**<br/>`pwm_done` | 組合邏輯 (並行) | — | 在 `LED_OFF` 計滿 `off_time - 1`，或 `duty=100%`（`off_time = 0`）且 `LED_ON` 計滿時拉高為 `'1'` | 標記單一完整 PWM 週期結束，驅動維持計數器 |
+| **核心狀態機**<br/>`state` | `clk`, `rst` | `state <= LED_OFF` | 在 `LED_ON` 與 `LED_OFF` 間切換，並處理 `on_time = 0`（全暗）與 `off_time = 0`（全亮）的邊界條件 | 實現雙狀態 PWM 調變，防止實體 LED 在極值狀態卡死或閃爍 |
+| **亮/暗計數器**<br/>`on_counter` / `off_counter` | `clk`, `rst` | 皆歸零 (`0`) | 僅在對應狀態且時間大於 0 時累加，計滿 `on_time - 1` / `off_time - 1` 後歸零 | 精準分配實體 LED 的點亮與熄滅時間 |
+| **維持計數器**<br/>`hold_counter` | `clk`, `rst` | `hold_counter <= 0` | 每逢 `pwm_done = '1'` 累加 1，計滿 `HOLD_CYCLES - 1`（3）後歸零 | 確保每個亮度階級維持 4 個完整 PWM 週期，達成連續無閃爍的視覺暫留 |
+| **亮度與方向更新**<br/>`duty_level` / `direction` | `clk`, `rst` | `duty_level <= 0`<br/>`direction <= '1'` | 僅在 `pwm_done = '1'` 且 `hold_counter = 3` 時更新 `duty_level` 並於端點反轉 `direction` | 實現 `0 → 100 → 0` 的平滑呼吸燈循環 |
+| **實體與觀測輸出**<br/>`pwm_out` / `*_out` | 組合邏輯 (並行) | `pwm_out` 強制 `'0'` | `rst = '0' and state = LED_ON and on_time > 0` 時輸出 `'1'` 至 `Pin T22`；其餘計數埠供模擬觀測 | 驅動實體 LED 亮滅（按下 `Pin P16` 重置鍵立即熄滅） |
+
+### 實體狀態切換與邊界保護流程圖
+
+```mermaid
+stateDiagram-v2
+    [*] --> LED_OFF : rst = '1' (按下 Pin P16)<br/>duty=0, dir='1'
+
+    state "LED_OFF<br/>pwm_out = '0' (Pin T22 熄滅)<br/>off_counter 計數中" as LED_OFF
+    state "LED_ON<br/>pwm_out = '1' (Pin T22 點亮)<br/>on_counter 計數中" as LED_ON
+
+    LED_OFF --> LED_ON : off_counter 計滿<br/>且 on_time > 0
+    LED_ON --> LED_OFF : on_counter 計滿<br/>且 off_time > 0
+    LED_ON --> LED_ON : off_time = 0 (100% 全亮維持)
+    LED_OFF --> LED_OFF : on_time = 0 (0% 全暗維持)
+```
+
+> **關鍵實體設計亮點**：
+> 1. **100MHz 除頻與視覺暫留匹配**：透過 `PWM_PERIOD = CLK_FREQ / (30 * HOLD_CYCLES)`，將每個階級維持 4 個週期，避免實體 LED 因切換過快導致人眼無法察覺漸變，或過慢產生閃爍。
+> 2. **零誤差餘數補償**：`on_time` 的餘數補償算式能確保在 `PWM_PERIOD = 833,333` 下，每一階（0～100）的亮度增減均勻平滑。
 
