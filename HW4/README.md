@@ -79,15 +79,7 @@ stateDiagram-v2
     Sync --> BP : 計滿 +96 / +2
     BP --> Active : 計滿 +48 / +33 (歸零循環)
 ```
-### 實機顯示驗證 (Hardware Display Verification)
-<img width="4096" height="3072" alt="IMG20261216172047" src="https://github.com/user-attachments/assets/650ec084-89c7-4a10-bc69-f47d721453e3" />
-
-* **標準 VGA 時序穩定輸出 (640×480 @ 60Hz)**：螢幕能正常鎖定並滿版呈現清晰穩定的畫面，無破圖、閃爍或偏移現象，驗證 100MHz 除頻至 25MHz 像素時脈，以及 `H`（HSYNC）、`V`（VSYNC）同步訊號均符合 VESA 標準。
-* **多圖層幾何圖塊渲染**：有效顯示區內精準繪製出三個不同位置與尺寸的矩形色塊，並透過紅、綠、藍三通道 4-bit 獨立控制產生正確的疊加混色效果：
-  * **基礎三原色**：左上為紅色（R）、右側為綠色（G）、下方為藍色（B）。
-  * **重疊混色驗證**：紅＋綠重疊區顯示**黃色**、紅＋藍重疊區顯示**洋紅色（紫紅）**、綠＋藍重疊區顯示**青色**，而三色共同重疊的中央區域正確混出**白色**。
-* **背景與消隱區控制**：非圖塊區域與消隱區（Blanking）皆穩定輸出純黑色（RGB = `0000`），驗證 `h_cnt`、`v_cnt` 座標掃描與 `video_on` 消隱保護邏輯運作正常。
-  ## 3. 程式碼詳細解析 (Code Explanation)
+## 3. 程式碼詳細解析 (Code Explanation)
 
 本設計透過 **2 個時序 `process`**、**1 個組合 `process`** 與並行邏輯 assignment，精準產生 VESA 640×480 @ 60Hz 時序並繪製三色重疊幾何圖塊：
 
@@ -130,5 +122,29 @@ flowchart LR
 > 1. **Blanking 消隱保護機制**：在 `video_on = false`（前肩、同步脈衝、後肩）期間強制將 `red`、`green`、`blue` 拉低為 `"0000"`，確保類比 VGA 顯示器不會在回掃期間產生殘影或色彩準位異常。
 > 2. **獨立通道混色邏輯**：紅、綠、藍三個 `if` 判斷式彼此獨立運作而非 `elsif`，因此在座標重疊處能自然將對應通道同時拉高為 `"1111"`，精準疊加出黃、洋紅、青、白四種次要色。
 
-   
+### 實機顯示驗證 (Hardware Display Verification)
+<img width="4096" height="3072" alt="IMG20261216172047" src="https://github.com/user-attachments/assets/650ec084-89c7-4a10-bc69-f47d721453e3" />
+
+* **標準 VGA 時序穩定輸出 (640×480 @ 60Hz)**：螢幕能正常鎖定並滿版呈現清晰穩定的畫面，無破圖、閃爍或偏移現象，驗證 100MHz 除頻至 25MHz 像素時脈，以及 `H`（HSYNC）、`V`（VSYNC）同步訊號均符合 VESA 標準。
+* **多圖層幾何圖塊渲染**：有效顯示區內精準繪製出三個不同位置與尺寸的矩形色塊，並透過紅、綠、藍三通道 4-bit 獨立控制產生正確的疊加混色效果：
+  * **基礎三原色**：左上為紅色（R）、右側為綠色（G）、下方為藍色（B）。
+  * **重疊混色驗證**：紅＋綠重疊區顯示**黃色**、紅＋藍重疊區顯示**洋紅色（紫紅）**、綠＋藍重疊區顯示**青色**，而三色共同重疊的中央區域正確混出**白色**。
+* **背景與消隱區控制**：非圖塊區域與消隱區（Blanking）皆穩定輸出純黑色（RGB = `0000`），驗證 `h_cnt`、`v_cnt` 座標掃描與 `video_on` 消隱保護邏輯運作正常。
+  ## 3. 程式碼詳細解析 (Code Explanation)
+
+本設計透過 **2 個時序 `process`**、**1 個組合 `process`** 與並行邏輯 assignment，精準產生 VESA 640×480 @ 60Hz 時序並繪製三色重疊幾何圖塊：
+
+### 核心訊號流與實體介面方塊圖 (Signal Flow)
+
+```mermaid
+flowchart LR
+    pin_in["實體輸入<br/>i_clk (100MHz / Pin Y9)<br/>i_rst (Pin M15)"] --> div["1. 時脈分頻器<br/>divcnt (0..1) → divclk (25MHz)"]
+    div -->|divclk| cnt["2. 雙層掃描計數器<br/>h_cnt (0..799) / v_cnt (0..524)"]
+    cnt -->|h_cnt, v_cnt| sync["3. 同步訊號產生<br/>H (Pin V4) / V (Pin U6)"]
+    cnt -->|h_cnt, v_cnt| von["4. 有效區判定<br/>video_on / (horizontal, vertical)"]
+    von -->|video_on, 座標| disp["5. 畫面渲染引擎<br/>picture_display"]
+    disp --> out["RGB 類比輸出<br/>red[3:0] / green[3:0] / blue[3:0]"]
+```
+
+
 
