@@ -108,8 +108,7 @@ flowchart LR
 本設計透過 **10 個時序 `process`** 與並行多工輸出，在 EGO-XZ7 開發板上實現具備隨機球速、提早揮拍犯規判定與二進制計分板的雙人乒乓球對戰系統：
 
 ### 核心訊號流與實體介面方塊圖 (Signal Flow)
-
-
+```mermaid
 flowchart LR
     lfsr["4-bit LFSR<br/>lfsr_reg (亂數種子 1011)"] -->|speed_limit| div["動態除頻器與邊緣偵測<br/>div_counter → slow_clk"]
     btn["實體輸入按鍵<br/>btn_l (N15) / btn_r (R18)<br/>rst (BTNC / P16)"] --> fsm["核心狀態機<br/>WAIT_SERVE / PLAYING / SHOW_SCORE"]
@@ -120,6 +119,7 @@ flowchart LR
     ball -->|"ball_reg(8 downto 1)"| mux["LED 顯示多工器"]
     score -->|"score_l 與 score_r"| mux
     mux --> out["實體輸出<br/>led_out (LD7..LD0)"]
+```
 
 
 ### 各模組功能與程式碼對應表
