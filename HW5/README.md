@@ -120,7 +120,6 @@ flowchart LR
     ball -->|"ball_reg[8:1]"| mux["LED 顯示多工器"]
     score -->|score_l & score_r| mux
     mux --> out["實體輸出<br/>led_out[7:0] (LD7..LD0)"]
-
 ```
 
 ### 各模組功能與程式碼對應表
