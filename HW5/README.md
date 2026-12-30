@@ -1,5 +1,5 @@
 # HW5：LED 雙人乒乓球對戰系統 (Making a pingpong game by VGA)
-[點這裡觀看 HW3 呼吸燈實作影片](https://youtu.be/C6gMq6zyqo4)
+[點這裡觀看 HW5 呼吸燈實作影片](https://youtu.be/C6gMq6zyqo4)
 
 ## 1. 需求規格 (Specification)
 
